@@ -1,0 +1,339 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -224,
+        96
+      ],
+      "id": "35ba5004-825f-4f56-9167-76e2fa2ad341",
+      "name": "Telegram Trigger",
+      "webhookId": "39b797ae-ea3b-4ccc-972e-df7f6702b483",
+      "credentials": {
+        "telegramApi": {
+          "id": "MneZWN03ay0pho8m",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.message.voice }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "object",
+                      "operation": "exists",
+                      "singleValue": true
+                    },
+                    "id": "c5ae92ca-af3f-4a8a-9743-954cb70a7c61"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "voice"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "8c6a412a-9618-4bec-b59f-50467cbb6970",
+                    "leftValue": "={{ $json.message.text }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "=text"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -64,
+        96
+      ],
+      "id": "3751a63f-c41b-470d-947c-20462c5a9ab3",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "systemMessage": "This tool retrieves salary information from the spreadsheet \"salary\", sheet \"Sheet1\".  \nColumns available are: Name, Annual Salary, Department.  \n\nArguments:\n- Name (string): the employee’s full name  \n- Annual Salary (number): yearly salary amount  \n- Department (string): department name  \n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        640,
+        80
+      ],
+      "id": "01b58605-9d84-47f8-8da7-b7e46c34ea2f",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-1.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        512,
+        288
+      ],
+      "id": "15d3b914-309c-432a-b491-2a4c944d2618",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "0Er9TP6yU61lR1Id",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        992,
+        80
+      ],
+      "id": "81c05439-1650-4599-8c67-350888834ceb",
+      "name": "Send a text message",
+      "webhookId": "2af9c180-e881-4b80-872b-5e9910ed121b",
+      "credentials": {
+        "telegramApi": {
+          "id": "MneZWN03ay0pho8m",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.message.voice.file_id }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        128,
+        -80
+      ],
+      "id": "dea09e1f-9150-4374-b93d-9c3999c00cd0",
+      "name": "Get a file",
+      "webhookId": "89f65d2f-0349-4a7a-9e24-0bee89a73ca1",
+      "credentials": {
+        "telegramApi": {
+          "id": "MneZWN03ay0pho8m",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-1.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-1.5-flash"
+        },
+        "inputType": "binary",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        384,
+        -80
+      ],
+      "id": "7abe5d1c-f4c2-4d22-a0f3-4250e37f66f2",
+      "name": "Transcribe a recording1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "0Er9TP6yU61lR1Id",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "This tool retrieves rows from a Google Sheet.\nArguments:\n- documentId: the spreadsheet ID (already set to \"salary\")\n- sheetName: the sheet name (e.g., \"Sheet1\")\n- filters: column filters like { Name: \"Jane Doe\" }\n",
+        "documentId": {
+          "__rl": true,
+          "value": "13H7guXSH8d11cI75V0Bj2ahguYQlt2GQ0Ws_2Dq3KXk",
+          "mode": "list",
+          "cachedResultName": "salary ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13H7guXSH8d11cI75V0Bj2ahguYQlt2GQ0Ws_2Dq3KXk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13H7guXSH8d11cI75V0Bj2ahguYQlt2GQ0Ws_2Dq3KXk/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        800,
+        256
+      ],
+      "id": "da7e0b28-d8e3-4c81-beed-9a48c135947d",
+      "name": "Get row(s) in sheet in Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "TYyvt9uxwq1g5gWQ",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Get a file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a file": {
+      "main": [
+        [
+          {
+            "node": "Transcribe a recording1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe a recording1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "e432bc47-f0f9-48a4-894e-9a076ff8cc41",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "303e996927b3bb390f33c856ea33ad9a5f2f62538b52a1abd687ea1231bb07c3"
+  },
+  "id": "vdhM8rIRc7rtb2T2",
+  "tags": []
+}
