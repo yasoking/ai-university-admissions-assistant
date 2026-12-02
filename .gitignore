@@ -1,0 +1,46 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+secrets/
+credentials/
+credentials.json
+*.pem
+*.key
+
+# n8n local data
+.n8n/
+n8n_data/
+
+# Database and Redis data
+postgres_data/
+redis_data/
+*.sqlite
+*.sqlite3
+*.rdb
+
+# Logs
+*.log
+logs/
+
+# Dependencies
+node_modules/
+
+# Python cache and environments
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# IDE configuration
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files
+*.tmp
+*.bak
