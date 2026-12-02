@@ -47,19 +47,19 @@ The system consists of six processing layers:
 
 ### Main Workflow
 
-![Main Workflow](screenshots/main-workflow.png)
+![Main Workflow](screenshots/main-workflow.png.png)
 
 ### University Search Engine
 
-![University Search](screenshots/university-search.png)
+![University Search](screenshots/university-search.png.png)
 
 ### Cross-University Search Engine
 
-![Cross-University Search](screenshots/cross-university-search.png)
+![Cross-University Search](screenshots/cross-university-search.png.png)
 
 ### Telegram Demonstration
 
-![Telegram Demo](screenshots/telegram-demo.png)
+![Telegram Demo](screenshots/telegram-demo.png.png)
 
 ## Repository Structure
 
