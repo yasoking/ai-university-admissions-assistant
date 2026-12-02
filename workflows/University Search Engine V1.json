@@ -1,0 +1,133 @@
+{
+  "name": "University Search Engine V1",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "university"
+            },
+            {
+              "name": "degree"
+            },
+            {
+              "name": "major"
+            },
+            {
+              "name": "language"
+            },
+            {
+              "name": "faculty"
+            },
+            {
+              "name": "requested_info"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "8ba53422-76b9-40e1-870f-e6bb58319a17",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "19DWqmGvHCOb1gWMC3nCcFb2zzDTJiJAOfCopbJpgugw",
+          "mode": "list",
+          "cachedResultName": "prices list",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/19DWqmGvHCOb1gWMC3nCcFb2zzDTJiJAOfCopbJpgugw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 348394186,
+          "mode": "list",
+          "cachedResultName": "Sheet2",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/19DWqmGvHCOb1gWMC3nCcFb2zzDTJiJAOfCopbJpgugw/edit#gid=348394186"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "university",
+              "lookupValue": "={{ $json.university }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "id": "7b9e3342-326b-4385-a898-7a44fd2afb5e",
+      "name": "Get row(s) in sheet",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "z5PCArrpoQBcVyJU",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst query = $('When Executed by Another Workflow').first().json;\nconst rows = $input.all().map(item => item.json);\n\n// Normalize Arabic, Turkish and English text.\nfunction normalize(value) {\n  return String(value ?? '')\n    .trim()\n    .toLowerCase()\n    .replace(/ı/g, 'i')\n    .normalize('NFD')\n    .replace(/\\p{M}/gu, '')\n    .replace(/[أإآٱ]/g, 'ا')\n    .replace(/ى/g, 'ي')\n    .replace(/ة/g, 'ه')\n    .replace(/ـ/g, '')\n    .replace(/\\s+/g, ' ');\n}\n\n// Normalize academic degrees.\nfunction normalizeDegree(value) {\n  const v = normalize(value);\n\n  const aliases = {\n    'bachelor': 'bachelor',\n    'بكالوريوس': 'bachelor',\n    'lisans': 'bachelor',\n    'diploma': 'diploma',\n    'دبلوم': 'diploma',\n    'on lisans': 'diploma',\n    'master': 'master',\n    'ماجستير': 'master',\n    'yuksek lisans': 'master',\n    'phd': 'phd',\n    'دكتوراه': 'phd',\n    'doktora': 'phd'\n  };\n\n  return aliases[v] ?? v;\n}\n\n// Normalize teaching languages.\nfunction normalizeLanguage(value) {\n  const v = normalize(value);\n\n  const aliases = {\n    'tr': 'TR',\n    'turkish': 'TR',\n    'turkce': 'TR',\n    'التركيه': 'TR',\n    'تركيه': 'TR',\n    'en': 'EN',\n    'english': 'EN',\n    'ingilizce': 'EN',\n    'الانجليزيه': 'EN',\n    'انجليزيه': 'EN',\n    '100% en': 'EN',\n    '30% en': '30% EN',\n    '30% english': '30% EN',\n    'ar': 'AR',\n    'arabic': 'AR',\n    'العربيه': 'AR'\n  };\n\n  return aliases[v] ?? v.toUpperCase();\n}\n\n// Accept Boolean, string and numeric active values.\nfunction isActive(value) {\n  return value === true ||\n    value === 1 ||\n    ['true', '1'].includes(normalize(value));\n}\n\n// Preserve missing prices as null.\nfunction cleanFee(value) {\n  if (\n    value === null ||\n    value === undefined ||\n    String(value).trim() === ''\n  ) {\n    return null;\n  }\n\n  return value;\n}\n\n// Extract search parameters.\nconst university = normalize(query.university);\nconst degree = normalizeDegree(query.degree);\nconst major = normalize(query.major);\nconst language = normalizeLanguage(query.language);\nconst faculty = normalize(query.faculty);\nconst allowedInfo = [\n  'tuition',\n  'seat_fee',\n  'both_fees',\n  'programs',\n  'details'\n];\n\nconst requestedInfo = normalize(query.requested_info);\n\nif (!allowedInfo.includes(requestedInfo)) {\n  return [{\n    json: {\n      status: 'INVALID_REQUESTED_INFO',\n      count: 0,\n      results: []\n    }\n  }];\n}\n// Prevent unrestricted searches in V1.\nif (!university) {\n  return [{\n    json: {\n      status: 'MISSING_UNIVERSITY',\n      count: 0,\n      results: []\n    }\n  }];\n}\n\n// Apply deterministic filters.\nconst matches = rows.filter(row => {\n  if (!isActive(row.active)) return false;\n\n  if (normalize(row.university) !== university) {\n    return false;\n  }\n\n  if (degree && normalizeDegree(row.degree) !== degree) {\n    return false;\n  }\n\n  if (language && normalizeLanguage(row.language) !== language) {\n    return false;\n  }\n\n  const majorNames = [\n    row.major,\n    row.major_tr,\n    row.major_en\n  ].map(normalize);\n\n  if (major && !majorNames.some(name => name.includes(major))) {\n    return false;\n  }\n\n  const facultyNames = [\n    row.faculty_ar,\n    row.faculty_tr,\n    row.faculty_en\n  ].map(normalize);\n\n  if (faculty && !facultyNames.some(name => name.includes(faculty))) {\n    return false;\n  }\n\n  return true;\n});\n\n\n// Return only the requested information.\nconst results = matches.map(row => {\n  const result = {\n    university: row.university,\n    degree: row.degree,\n    major: row.major,\n    major_tr: row.major_tr,\n    major_en: row.major_en,\n    language: row.language\n  };\n\n  // Include annual tuition only when requested.\n  if (\n    ['tuition', 'both_fees', 'details']\n      .includes(requestedInfo)\n  ) {\n    result.annual_fee = cleanFee(row.annual_fee);\n  }\n\n  // Include seat fee only when requested.\n  if (\n    ['seat_fee', 'both_fees', 'details']\n      .includes(requestedInfo)\n  ) {\n    result.seat_fee = cleanFee(row.seat_fee);\n  }\n\n  // Include faculty information when relevant.\n  if (\n    ['programs', 'details'].includes(requestedInfo)\n    || faculty\n  ) {\n    result.faculty_ar = row.faculty_ar ?? '';\n    result.faculty_en = row.faculty_en ?? '';\n  }\n\n  return result;\n});\n\n// Remove exact duplicate results.\nconst unique = [\n  ...new Map(\n    results.map(row => [JSON.stringify(row), row])\n  ).values()\n];\n\nreturn [{\n  json: {\n    status: unique.length ? 'SUCCESS' : 'NO_MATCH',\n    count: unique.length,\n    currency: 'USD',\n    requested_info: requestedInfo,\n    results: unique\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "d94b936e-5d8e-4986-8d74-9679c9ddce95",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "7b2fe4a0-c952-40c4-a4fe-28df7077c092",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "55d02d5a383051a9fe414eacaa9865f1313713146d8eb6b15e1e4b8cf72c8a81"
+  },
+  "nodeGroups": [],
+  "id": "kIltjXFEAGTCw7is",
+  "tags": []
+}

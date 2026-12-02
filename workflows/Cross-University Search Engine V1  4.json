@@ -1,0 +1,146 @@
+{
+  "name": "Cross-University Search Engine V1  4.",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "universities"
+            },
+            {
+              "name": "degree"
+            },
+            {
+              "name": "major"
+            },
+            {
+              "name": "language"
+            },
+            {
+              "name": "faculty"
+            },
+            {
+              "name": "requested_info"
+            },
+            {
+              "name": "max_tuition",
+              "type": "number"
+            },
+            {
+              "name": "max_seat_fee",
+              "type": "number"
+            },
+            {
+              "name": "sort_by"
+            },
+            {
+              "name": "sort_order"
+            },
+            {
+              "name": "limit",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "4eff2407-a024-4e2b-a8ed-67d60f6dbe90",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "19DWqmGvHCOb1gWMC3nCcFb2zzDTJiJAOfCopbJpgugw",
+          "mode": "list",
+          "cachedResultName": "prices list",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/19DWqmGvHCOb1gWMC3nCcFb2zzDTJiJAOfCopbJpgugw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 348394186,
+          "mode": "list",
+          "cachedResultName": "Sheet2",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/19DWqmGvHCOb1gWMC3nCcFb2zzDTJiJAOfCopbJpgugw/edit#gid=348394186"
+        },
+        "filtersUI": {
+          "values": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "id": "e2312721-e09f-4609-95c0-00a41f898283",
+      "name": "Get row(s) in sheet",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "z5PCArrpoQBcVyJU",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst params = $('When Executed by Another Workflow').first().json;\nconst rows = $input.all().map(item => item.json);\n\n// ========================================\n// 1. NORMALIZATION\n// ========================================\n\nfunction normalize(value) {\n  return String(value ?? '')\n    .toLowerCase()\n    .replace(/ı/g, 'i')\n    .normalize('NFKD')\n    .replace(/\\p{M}/gu, '')\n    .replace(/[أإآٱ]/g, 'ا')\n    .replace(/ى/g, 'ي')\n    .replace(/ة/g, 'ه')\n    .replace(/ـ/g, '')\n    .replace(/[^\\p{L}\\p{N}%]+/gu, ' ')\n    .trim()\n    .replace(/\\s+/g, ' ');\n}\n\nfunction parseFee(value) {\n  if (value === null || value === undefined) {\n    return null;\n  }\n\n  const cleaned = String(value)\n    .trim()\n    .replace(/[$,\\s]/g, '');\n\n  if (cleaned === '') return null;\n\n  const number = Number(cleaned);\n\n  return Number.isFinite(number) && number >= 0\n    ? number\n    : null;\n}\n\nfunction isActive(value) {\n  return value === true ||\n    value === 1 ||\n    ['true', '1'].includes(\n      String(value).trim().toLowerCase()\n    );\n}\n\nfunction matchesText(query, ...values) {\n  const q = normalize(query);\n\n  if (!q) return true;\n\n  return values.some(value => {\n    const text = normalize(value);\n\n    return text === q ||\n      (` ${text} `).includes(` ${q} `);\n  });\n}\n\n// ========================================\n// 2. SEARCH PARAMETERS\n// ========================================\n\nconst universityInput = String(\n  params.universities ?? ''\n).trim().toLowerCase();\n\nconst universities = universityInput\n  .split(',')\n  .map(value => value.trim())\n  .filter(Boolean);\n\nconst searchAll =\n  universities.length === 0 ||\n  universities.includes('all');\n\nconst degree = normalize(params.degree);\nconst major = normalize(params.major);\nconst language = normalize(params.language);\nconst faculty = normalize(params.faculty);\n\nconst maxTuition = parseFee(params.max_tuition);\nconst maxSeatFee = parseFee(params.max_seat_fee);\n\nconst requestedInfo = String(\n  params.requested_info || 'programs'\n).trim().toLowerCase();\n\nconst sortBy = String(\n  params.sort_by || 'university'\n).trim().toLowerCase();\n\nconst sortOrder = String(\n  params.sort_order || 'asc'\n).trim().toLowerCase();\n\nconst requestedLimit = parseFee(params.limit);\n\nconst limit = Math.min(\n  100,\n  Math.max(1, Math.floor(requestedLimit ?? 20))\n);\n\n// ========================================\n// 3. VALIDATE PARAMETERS\n// ========================================\n\nconst allowedDegrees = [\n  '', 'bachelor', 'diploma', 'master', 'phd'\n];\n\nconst allowedLanguages = [\n  '', 'tr', 'en', '30% en', 'ar'\n];\n\nconst allowedInfo = [\n  'tuition',\n  'seat_fee',\n  'both_fees',\n  'programs',\n  'details'\n];\n\nconst allowedSort = [\n  'annual_fee',\n  'seat_fee',\n  'university'\n];\n\nconst errors = [];\n\nif (!allowedDegrees.includes(degree)) {\n  errors.push('Invalid academic degree');\n}\n\nif (!allowedLanguages.includes(language)) {\n  errors.push('Invalid teaching language');\n}\n\nif (!allowedInfo.includes(requestedInfo)) {\n  errors.push('Invalid requested_info');\n}\n\nif (!allowedSort.includes(sortBy)) {\n  errors.push('Invalid sort_by');\n}\n\nif (!['asc', 'desc'].includes(sortOrder)) {\n  errors.push('Invalid sort_order');\n}\n\nfor (const key of ['max_tuition', 'max_seat_fee']) {\n  const value = params[key];\n\n  if (\n    value !== null &&\n    value !== undefined &&\n    String(value).trim() !== '' &&\n    parseFee(value) === null\n  ) {\n    errors.push(`Invalid ${key}`);\n  }\n}\n\nif (errors.length) {\n  return [{\n    json: {\n      status: 'INVALID_PARAMETERS',\n      count: 0,\n      errors,\n      results: []\n    }\n  }];\n}\n\n// ========================================\n// 4. PREPARE DATABASE RECORDS\n// ========================================\n\nconst records = rows\n  .filter(row => row.university && row.major)\n  .filter(row => isActive(row.active))\n  .map(row => ({\n    university: String(row.university)\n      .trim().toLowerCase(),\n\n    degree: String(row.degree ?? '').trim(),\n    major: String(row.major ?? '').trim(),\n    major_tr: String(row.major_tr ?? '').trim(),\n    major_en: String(row.major_en ?? '').trim(),\n\n    language: String(row.language ?? '').trim(),\n\n    annual_fee: parseFee(row.annual_fee),\n    seat_fee: parseFee(row.seat_fee),\n\n    faculty_tr: String(row.faculty_tr ?? '').trim(),\n    faculty_en: String(row.faculty_en ?? '').trim(),\n    faculty_ar: String(row.faculty_ar ?? '').trim()\n  }));\n\nconst availableUniversities = [\n  ...new Set(records.map(row => row.university))\n].sort();\n\nif (!records.length) {\n  return [{\n    json: {\n      status: 'EMPTY_DATABASE',\n      count: 0,\n      currency: 'USD',\n      results: []\n    }\n  }];\n}\n\n// ========================================\n// 5. FILTER PROGRAMS\n// ========================================\n\nlet filtered = records.filter(row => {\n\n  if (\n    !searchAll &&\n    !universities.includes(row.university)\n  ) return false;\n\n  if (\n    degree &&\n    normalize(row.degree) !== degree\n  ) return false;\n\n  if (\n    language &&\n    normalize(row.language) !== language\n  ) return false;\n\n  if (!matchesText(\n    major,\n    row.major,\n    row.major_tr,\n    row.major_en\n  )) return false;\n\n  if (!matchesText(\n    faculty,\n    row.faculty_ar,\n    row.faculty_tr,\n    row.faculty_en\n  )) return false;\n\n  return true;\n});\n\n// ========================================\n// 6. REMOVE EXACT DUPLICATES\n// ========================================\n\nfiltered = [\n  ...new Map(\n    filtered.map(row => [\n      JSON.stringify(row),\n      row\n    ])\n  ).values()\n];\n\nconst matchingPrograms = filtered.length;\n\n// ========================================\n// 7. APPLY FINANCIAL FILTERS\n// ========================================\n\nlet excludedUnknownFees = 0;\n\nfiltered = filtered.filter(row => {\n\n  const unknownTuition =\n    maxTuition !== null &&\n    row.annual_fee === null;\n\n  const unknownSeatFee =\n    maxSeatFee !== null &&\n    row.seat_fee === null;\n\n  if (unknownTuition || unknownSeatFee) {\n    excludedUnknownFees++;\n    return false;\n  }\n\n  if (\n    maxTuition !== null &&\n    row.annual_fee > maxTuition\n  ) return false;\n\n  if (\n    maxSeatFee !== null &&\n    row.seat_fee > maxSeatFee\n  ) return false;\n\n  return true;\n});\n\n// ========================================\n// 8. SORT RESULTS\n// ========================================\n\nconst direction = sortOrder === 'desc' ? -1 : 1;\n\nfiltered.sort((a, b) => {\n\n  const x = a[sortBy];\n  const y = b[sortBy];\n\n  // Unknown prices always appear last.\n  if (x === null && y !== null) return 1;\n  if (y === null && x !== null) return -1;\n\n  if (x !== null && y !== null) {\n    if (typeof x === 'number' &&\n        typeof y === 'number') {\n      if (x !== y) return (x - y) * direction;\n    } else {\n      const comparison = String(x)\n        .localeCompare(String(y));\n\n      if (comparison !== 0) {\n        return comparison * direction;\n      }\n    }\n  }\n\n  return a.university.localeCompare(b.university) ||\n    a.major_en.localeCompare(b.major_en) ||\n    a.degree.localeCompare(b.degree) ||\n    a.language.localeCompare(b.language);\n});\n\n// ========================================\n// 9. LIMIT AND PROJECT RESULTS\n// ========================================\n\nconst totalMatches = filtered.length;\n\nconst matchedUniversities = [\n  ...new Set(filtered.map(row => row.university))\n];\n\nconst results = filtered.slice(0, limit).map(row => {\n\n  const result = {\n    university: row.university,\n    degree: row.degree,\n    major: row.major,\n    major_tr: row.major_tr,\n    major_en: row.major_en,\n    language: row.language\n  };\n\n  if (\n    ['tuition', 'both_fees', 'details']\n      .includes(requestedInfo) ||\n    maxTuition !== null ||\n    sortBy === 'annual_fee'\n  ) {\n    result.annual_fee = row.annual_fee;\n  }\n\n  if (\n    ['seat_fee', 'both_fees', 'details']\n      .includes(requestedInfo) ||\n    maxSeatFee !== null ||\n    sortBy === 'seat_fee'\n  ) {\n    result.seat_fee = row.seat_fee;\n  }\n\n  if (\n    ['programs', 'details'].includes(requestedInfo)\n  ) {\n    result.faculty_ar = row.faculty_ar;\n    result.faculty_en = row.faculty_en;\n    result.faculty_tr = row.faculty_tr;\n  }\n\n  return result;\n});\n\n// ========================================\n// 10. RETURN STRUCTURED RESPONSE\n// ========================================\n\nreturn [{\n  json: {\n    status: results.length ? 'SUCCESS' : 'NO_MATCH',\n\n    currency: 'USD',\n    requested_info: requestedInfo,\n\n    count: results.length,\n    total_matches: totalMatches,\n    matching_programs_before_budget: matchingPrograms,\n\n    excluded_unknown_fees: excludedUnknownFees,\n    truncated: totalMatches > results.length,\n\n    universities_searched: searchAll\n      ? availableUniversities\n      : universities,\n\n    matched_universities: matchedUniversities,\n\n    filters: {\n      degree: params.degree || null,\n      major: params.major || null,\n      language: params.language || null,\n      faculty: params.faculty || null,\n      max_tuition: maxTuition,\n      max_seat_fee: maxSeatFee\n    },\n\n    sort_by: sortBy,\n    sort_order: sortOrder,\n\n    results\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "4160444a-6aad-4206-8622-df4cdbbfc030",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "a8e36968-9495-449c-bf05-c38833369595",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "55d02d5a383051a9fe414eacaa9865f1313713146d8eb6b15e1e4b8cf72c8a81"
+  },
+  "nodeGroups": [],
+  "id": "IhU3aCGxHOQHMms0",
+  "tags": []
+}
